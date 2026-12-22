@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "981149838696",
+    "project_id": "androidai-a2690",
+    "storage_bucket": "androidai-a2690.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:981149838696:android:c5ccab0e3e7ec8b8bfbadd",
+        "android_client_info": {
+          "package_name": "io.example.androidai"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyAtUUoyxh5d-bJazttRj8GKKSnwBDGDfV4"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
