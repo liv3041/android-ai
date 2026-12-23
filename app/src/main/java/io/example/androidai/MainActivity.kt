@@ -6,14 +6,18 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Button
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -38,6 +42,8 @@ fun PromptScreen(
     modifier: Modifier = Modifier,
     viewModel: MainViewModel = viewModel()
 ) {
+    val uiState by viewModel.uiState.collectAsState()
+
     Column(
         modifier = modifier
             .fillMaxSize()
@@ -45,19 +51,29 @@ fun PromptScreen(
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         OutlinedTextField(
-            value = viewModel.prompt,
+            value = uiState.prompt,
             onValueChange = viewModel::onPromptChange,
             label = { Text("Prompt") },
             modifier = Modifier.fillMaxWidth()
         )
 
-        Button(
-            onClick = viewModel::generate,
-            enabled = !viewModel.isLoading && viewModel.prompt.isNotBlank()
-        ) {
-            Text(if (viewModel.isLoading) "Generating..." else "Generate")
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Button(
+                onClick = viewModel::generate,
+                enabled = !uiState.isStreaming && uiState.prompt.isNotBlank()
+            ) {
+                Text(if (uiState.isStreaming) "Streaming..." else "Send")
+            }
+            if (uiState.isStreaming) {
+                OutlinedButton(onClick = viewModel::cancel) { Text("Cancel") }
+            }
         }
 
-        Text(text = viewModel.response)
+        Text(text = uiState.response)
+        Text(
+            text = "TTFT: ${uiState.ttftMs?.let { "$it ms" } ?: "-"} · " +
+                "Total: ${uiState.totalSec?.let { "%.2f s".format(it) } ?: "-"}"
+        )
+        Text(text = uiState.tokenCount)
     }
 }
