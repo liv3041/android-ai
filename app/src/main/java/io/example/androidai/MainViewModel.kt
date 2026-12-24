@@ -13,7 +13,7 @@ import kotlinx.coroutines.launch
 import kotlin.time.TimeSource
 
 data class UiState(
-    val prompt: String = "एंड्रॉइड में एक छोटा अभिवादन लिखें",
+    val prompt: String = "Hi Android!",
     val response: String = "",
     val isStreaming: Boolean = false,
     val ttftMs: Long? = null,
