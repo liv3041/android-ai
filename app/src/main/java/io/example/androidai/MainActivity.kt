@@ -57,11 +57,18 @@ fun AppScreen() {
                     onClick = { selectedTab = 1 },
                     text = { Text("Sampler") },
                 )
+                Tab(
+                    selected = selectedTab == 2,
+                    onClick = { selectedTab = 2 },
+                    text = { Text("Roast Me") },
+                )
             }
             if (selectedTab == 0) {
                 PromptScreen()
-            } else {
+            } else if(selectedTab == 1){
                 SamplerScreen()
+            } else {
+                RoastScreen()
             }
         }
     }

@@ -18,7 +18,7 @@ data class UiState(
     val isStreaming: Boolean = false,
     val ttftMs: Long? = null,
     val totalSec: Double? = null,
-    val tokenCount: String = "Tokens: -"
+    val tokenCount: String = "Tokens: -",
 )
 
 class MainViewModel(

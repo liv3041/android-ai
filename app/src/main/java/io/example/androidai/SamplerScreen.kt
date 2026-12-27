@@ -63,6 +63,9 @@ fun SamplerScreen(
             steps = 4,
         )
 
+        Text("20 picks at temperature %.1f: %d different words"
+            .format(state.temperature, state.counts.size))
+
         Text("Top-P: %.1f".format(state.topP))
         Slider(
             value = state.topP,
