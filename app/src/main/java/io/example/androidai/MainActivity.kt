@@ -26,6 +26,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
+import io.example.androidai.quiz.CrorepatiTab
 import io.example.androidai.ui.theme.AndroidAITheme
 
 class MainActivity : ComponentActivity() {
@@ -57,18 +58,25 @@ fun AppScreen() {
                     onClick = { selectedTab = 1 },
                     text = { Text("Sampler") },
                 )
-                Tab(
-                    selected = selectedTab == 2,
-                    onClick = { selectedTab = 2 },
-                    text = { Text("Roast Me") },
-                )
-            }
+                    Tab(
+                        selected = selectedTab == 2,
+                        onClick = { selectedTab = 2 },
+                        text = { Text("Roast Me") },
+                    )
+                    Tab(
+                        selected = selectedTab == 3,
+                        onClick = { selectedTab = 3 },
+                        text = { Text("Crorepati") },
+                    )
+                }
             if (selectedTab == 0) {
                 PromptScreen()
-            } else if(selectedTab == 1){
+            } else if (selectedTab == 1) {
                 SamplerScreen()
-            } else {
+            } else if (selectedTab == 2) {
                 RoastScreen()
+            } else {
+                CrorepatiTab()
             }
         }
     }
