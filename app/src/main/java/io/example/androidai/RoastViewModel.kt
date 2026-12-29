@@ -3,10 +3,7 @@ package io.example.androidai
 import android.app.Application
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
-import com.google.firebase.Firebase
 import com.google.firebase.ai.GenerativeModel
-import com.google.firebase.ai.ai
-import com.google.firebase.ai.type.GenerativeBackend
 import com.google.firebase.ai.type.content
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -27,13 +24,14 @@ fun modelFor(style: Style): GenerativeModel {
         Style.PERSONA -> persona + "\n\n" + memoryRules
         Style.EXAMPLES -> persona + "\n\n" + examples + "\n\n" + memoryRules
     }
-    return Firebase
-        .ai(backend = GenerativeBackend.googleAI())
-        .generativeModel(
-            modelName = "gemini-3.5-flash-lite",
-            systemInstruction = instruction?.let { content { text(it) } },
-        )
+    return safeModel(
+        modelName = "gemini-3.5-flash-lite",
+        systemInstruction = instruction?.let { content { text(it) } },
+    )
 }
+
+/** Everything one request needs, so that Retry can send exactly the same one. */
+private data class RoastRequest(val code: String, val style: Style, val memory: Memory)
 
 data class RoastUiState(
     val code: String = "",
@@ -44,8 +42,7 @@ data class RoastUiState(
     val reply: String = "",
     /** Null while streaming, or when the reply does not have all three labels. */
     val roast: Roast? = null,
-    val isStreaming: Boolean = false,
-    val error: String? = null,
+    val request: RequestState = RequestState.Idle,
     /** Tokens for the latest request, and how many past roasts it carried. */
     val lastUsage: Usage? = null,
     val roastsSent: Int = 0,
@@ -53,13 +50,17 @@ data class RoastUiState(
     val totalUsage: Usage = Usage(),
     val history: List<SavedRoast> = emptyList(),
     val averageScore: Double? = null,
-    /** Kept apart from [error], so a database problem does not hide the roast. */
+    /** Kept apart from [request], so a database problem does not hide the roast. */
     val memoryError: String? = null,
-)
+) {
+    val isStreaming: Boolean get() = request is RequestState.Running
+}
 
 class RoastViewModel(application: Application) : AndroidViewModel(application) {
     private val dao = (application as AppController).roastDatabase.roastDao()
     private val models = Style.entries.associateWith { modelFor(it) }
+
+    private var lastRequest: RoastRequest? = null
 
     private val _uiState = MutableStateFlow(RoastUiState())
     val uiState: StateFlow<RoastUiState> = _uiState.asStateFlow()
@@ -81,16 +82,29 @@ class RoastViewModel(application: Application) : AndroidViewModel(application) {
     fun onMemoryChange(value: Memory) = _uiState.update { it.copy(memory = value) }
 
     fun roast() {
-        val current = _uiState.value
-        if (current.code.isBlank() || current.isStreaming) return
+        val state = _uiState.value
+        if (state.code.isNotBlank()) send(RoastRequest(state.code.trim(), state.style, state.memory))
+    }
+
+    /** Repeats the last request, even if the code or the chips have changed since. */
+    fun retry() {
+        lastRequest?.let(::send)
+    }
+
+    private fun send(request: RoastRequest) {
+        if (_uiState.value.isStreaming) return
+        lastRequest = request
+        if (!getApplication<Application>().isOnline()) {
+            _uiState.update { it.copy(request = OfflineError) }
+            return
+        }
 
         _uiState.update {
             it.copy(
-                roastedCode = current.code.trim(),
+                roastedCode = request.code,
                 reply = "",
                 roast = null,
-                isStreaming = true,
-                error = null,
+                request = RequestState.Running,
                 memoryError = null,
                 lastUsage = null,
             )
@@ -98,31 +112,33 @@ class RoastViewModel(application: Application) : AndroidViewModel(application) {
         viewModelScope.launch {
             // Each chunk reports the totals so far, so only the last one counts.
             var usage: Usage? = null
+            var result: RequestState = RequestState.Idle
             try {
-                val pastRoasts = pastRoastsFor(current)
+                val pastRoasts = pastRoastsFor(request)
                 _uiState.update { it.copy(roastsSent = pastRoasts.size) }
-                models.getValue(current.style)
-                    .startChat(chatHistory(pastRoasts))
-                    .sendMessageStream(current.code.trim())
-                    .collect { chunk ->
-                        chunk.usageMetadata?.let { usage = it.toUsage() }
-                        _uiState.update { it.copy(reply = it.reply + chunk.text.orEmpty()) }
-                    }
-                _uiState.update {
-                    it.copy(
-                        roast = parseRoast(it.reply),
-                        error = if (it.reply.isBlank()) "The model sent an empty reply. Try again." else null,
-                    )
+                withRetry(canRetry = { _uiState.value.reply.isEmpty() }) {
+                    // A new chat each time, so a failed attempt leaves nothing in the history.
+                    models.getValue(request.style)
+                        .startChat(chatHistory(pastRoasts))
+                        .sendMessageStream(request.code)
+                        .collect { chunk ->
+                            chunk.usageMetadata?.let { usage = it.toUsage() }
+                            _uiState.update { it.copy(reply = it.reply + chunk.text.orEmpty()) }
+                        }
                 }
-                _uiState.value.roast?.let { save(current.code.trim(), it) }
+                if (_uiState.value.reply.isBlank()) {
+                    result = RequestState.Error("The model sent an empty reply. Try again.")
+                }
+                _uiState.update { it.copy(roast = parseRoast(it.reply)) }
+                _uiState.value.roast?.let { save(request.code, it) }
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                _uiState.update { it.copy(error = "Error: ${e.message ?: "Unknown error"}") }
+                result = e.toRequestError()
             } finally {
                 _uiState.update {
                     it.copy(
-                        isStreaming = false,
+                        request = result,
                         lastUsage = usage,
                         totalUsage = it.totalUsage + (usage ?: Usage()),
                     )
@@ -132,10 +148,10 @@ class RoastViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     /** Plain stays without memory, so it is still a fair baseline to compare with. */
-    private suspend fun pastRoastsFor(state: RoastUiState): List<SavedRoast> {
-        if (state.style == Style.PLAIN) return emptyList()
+    private suspend fun pastRoastsFor(request: RoastRequest): List<SavedRoast> {
+        if (request.style == Style.PLAIN) return emptyList()
         return try {
-            dao.latest(state.memory.turns)
+            dao.latest(request.memory.turns)
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {

@@ -155,10 +155,10 @@ fun RoastScreen(
         }
 
         state.lastUsage?.let { TokenMeter(it, state.roastsSent, state.totalUsage) }
-        state.error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+        (state.request as? RequestState.Error)?.let { ErrorCard(it.message, onRetry = viewModel::retry) }
 
         if (state.reply.isNotBlank()) {
-            if (state.isStreaming || state.error != null) {
+            if (state.isStreaming || (state.request is RequestState.Error && state.roast == null)) {
                 Text(state.reply)
             } else {
                 ShareableRoast(state.roastedCode, state.reply, state.roast)

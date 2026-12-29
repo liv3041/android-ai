@@ -1,14 +1,12 @@
 package io.example.androidai.quiz
 
-import com.google.firebase.Firebase
-import com.google.firebase.ai.ai
-import com.google.firebase.ai.type.GenerativeBackend
-import com.google.firebase.ai.type.RequestOptions
 import com.google.firebase.ai.type.Schema
 import com.google.firebase.ai.type.ThinkingLevel
 import com.google.firebase.ai.type.content
 import com.google.firebase.ai.type.generationConfig
 import com.google.firebase.ai.type.thinkingConfig
+import io.example.androidai.safeModel
+import io.example.androidai.withRetry
 
 private val quizSchema = Schema.array(
     items = Schema.obj(
@@ -40,7 +38,7 @@ private val quizInstruction = """
 
 class QuizGenerator {
     private val model by lazy {
-        Firebase.ai(backend = GenerativeBackend.googleAI()).generativeModel(
+        safeModel(
             // Fast, and its free quota is separate from ModelName.Gemini, which allows 20 requests a day.
             modelName = "gemini-3.5-flash-lite",
             generationConfig = generationConfig {
@@ -50,7 +48,6 @@ class QuizGenerator {
                 thinkingConfig = thinkingConfig { thinkingLevel = ThinkingLevel.LOW }
             },
             systemInstruction = content { text(quizInstruction) },
-            requestOptions = RequestOptions(timeoutInMillis = 60_000),
         )
     }
 
@@ -63,7 +60,7 @@ class QuizGenerator {
                 alreadyAsked.forEach { append("- $it\n") }
             }
         }
-        val reply = model.generateContent(prompt).text.orEmpty()
+        val reply = withRetry { model.generateContent(prompt).text.orEmpty() }
         return parseQuiz(reply)?.map { it.shuffled() }
     }
 }

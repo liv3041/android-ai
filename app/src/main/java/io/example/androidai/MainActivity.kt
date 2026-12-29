@@ -114,6 +114,7 @@ fun PromptScreen(
             }
         }
 
+        (uiState.request as? RequestState.Error)?.let { ErrorCard(it.message, onRetry = viewModel::retry) }
         Text(text = uiState.response)
         Text(
             text = "TTFT: ${uiState.ttftMs?.let { "$it ms" } ?: "-"} · " +

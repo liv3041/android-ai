@@ -33,12 +33,16 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
+import io.example.androidai.ErrorCard
+import io.example.androidai.RequestState
+import io.example.androidai.isOnline
 import io.example.androidai.ui.theme.AndroidAITheme
 
 private val suggestedTopics = listOf("Cricket", "Bollywood", "Indian history", "Science", "Geography", "Android")
@@ -47,7 +51,9 @@ private val CorrectColor = Color(0xFF2E9E4F)
 
 @Composable
 fun CrorepatiTab(modifier: Modifier = Modifier) {
-    val viewModel: QuizViewModel = viewModel { QuizViewModel() }
+    // The view model outlives the activity, so it only gets the application.
+    val app = LocalContext.current.applicationContext
+    val viewModel: QuizViewModel = viewModel { QuizViewModel(isOnline = { app.isOnline() }) }
     val state by viewModel.uiState.collectAsState()
 
     // The key gives every question a fresh scroll position.
@@ -124,7 +130,7 @@ private fun TopicStage(state: QuizUiState, onTopicChange: (String) -> Unit, onSt
             Text("Start quiz")
         }
     }
-    state.error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+    (state.request as? RequestState.Error)?.let { ErrorCard(it.message, onRetry = start) }
 }
 
 @Composable

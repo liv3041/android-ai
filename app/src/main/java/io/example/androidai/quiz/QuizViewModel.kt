@@ -2,6 +2,9 @@ package io.example.androidai.quiz
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import io.example.androidai.OfflineError
+import io.example.androidai.RequestState
+import io.example.androidai.toRequestError
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -17,8 +20,7 @@ enum class QuizStage { TOPIC, QUESTION, RESULT }
 data class QuizUiState(
     val stage: QuizStage = QuizStage.TOPIC,
     val topic: String = "",
-    val isLoading: Boolean = false,
-    val error: String? = null,
+    val request: RequestState = RequestState.Idle,
     val questions: List<Question> = emptyList(),
     val step: Int = 0,
     /** Null until the player answers. The answer is final. */
@@ -29,6 +31,7 @@ data class QuizUiState(
     val isHintVisible: Boolean = false,
     val prizeWon: Int = 0,
 ) {
+    val isLoading: Boolean get() = request is RequestState.Running
     val question: Question? get() = questions.getOrNull(step)
     val isAnswered: Boolean get() = selectedIndex != null
     val isCorrect: Boolean get() = selectedIndex != null && selectedIndex == question?.correctIndex
@@ -39,6 +42,7 @@ data class QuizUiState(
 }
 
 class QuizViewModel(
+    private val isOnline: () -> Boolean,
     private val generate: suspend (topic: String, alreadyAsked: List<String>) -> List<Question>? =
         QuizGenerator()::generate,
 ) : ViewModel() {
@@ -48,19 +52,28 @@ class QuizViewModel(
 
     private var alreadyAsked = emptyList<String>()
 
-    fun onTopicChange(value: String) = _uiState.update { it.copy(topic = value, error = null) }
+    /** Also clears an old error, so Retry always repeats the topic that failed. */
+    fun onTopicChange(value: String) = _uiState.update {
+        if (it.isLoading) it else it.copy(topic = value, request = RequestState.Idle)
+    }
 
+    /** Used by both Start and Retry. */
     fun start() {
         val current = _uiState.value
         val topic = current.topic.trim()
         if (topic.isEmpty() || current.isLoading) return
 
-        _uiState.update { it.copy(isLoading = true, error = null) }
+        if (!isOnline()) {
+            showError(OfflineError)
+            return
+        }
+
+        _uiState.update { it.copy(request = RequestState.Running) }
         viewModelScope.launch {
             try {
                 val questions = generate(topic, alreadyAsked)
                 if (questions == null) {
-                    showError("The AI sent an incomplete quiz. Try again.")
+                    showError(RequestState.Error("The AI sent an incomplete quiz. Try again."))
                 } else {
                     alreadyAsked = (alreadyAsked + questions.map { it.question })
                         .takeLast(REMEMBERED_QUESTIONS)
@@ -73,9 +86,7 @@ class QuizViewModel(
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                // Quota errors run to several lines. The first sentence says what went wrong.
-                val reason = e.message?.lineSequence()?.first()?.substringBefore(". ") ?: "Unknown error"
-                showError("Could not create the quiz: $reason")
+                showError(e.toRequestError())
             }
         }
     }
@@ -117,6 +128,5 @@ class QuizViewModel(
     /** Keeps the topic, so another game is one tap away. */
     fun playAgain() = _uiState.update { QuizUiState(topic = it.topic) }
 
-    private fun showError(message: String) =
-        _uiState.update { it.copy(isLoading = false, error = message) }
+    private fun showError(error: RequestState.Error) = _uiState.update { it.copy(request = error) }
 }
