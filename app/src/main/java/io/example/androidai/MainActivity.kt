@@ -26,6 +26,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
+import io.example.androidai.device.DeviceScreen
 import io.example.androidai.quiz.CrorepatiTab
 import io.example.androidai.ui.theme.AndroidAITheme
 
@@ -68,6 +69,11 @@ fun AppScreen() {
                         onClick = { selectedTab = 3 },
                         text = { Text("Crorepati") },
                     )
+                Tab(
+                    selected = selectedTab == 4,
+                    onClick = { selectedTab = 4 },
+                    text = { Text("Device Info") },
+                )
                 }
             if (selectedTab == 0) {
                 PromptScreen()
@@ -75,8 +81,10 @@ fun AppScreen() {
                 SamplerScreen()
             } else if (selectedTab == 2) {
                 RoastScreen()
-            } else {
+            }else if (selectedTab == 3){
                 CrorepatiTab()
+            }else{
+                DeviceScreen()
             }
         }
     }

@@ -15,7 +15,7 @@ android {
 
     defaultConfig {
         applicationId = "io.example.androidai"
-        minSdk = 24
+        minSdk = 26
         targetSdk = 37
         versionCode = 1
         versionName = "1.0"
@@ -43,6 +43,7 @@ dependencies {
     implementation(platform(libs.androidx.compose.bom))
     implementation(libs.androidx.activity.compose)
     implementation(libs.androidx.compose.material3)
+    implementation(libs.androidx.compose.remote.creation.core)
     implementation(libs.androidx.compose.ui)
     implementation(libs.androidx.compose.ui.graphics)
     implementation(libs.androidx.compose.ui.tooling.preview)
@@ -69,4 +70,15 @@ dependencies {
     implementation("com.google.firebase:firebase-ai")
     debugImplementation("com.google.firebase:firebase-appcheck-debug")
     releaseImplementation("com.google.firebase:firebase-appcheck-playintegrity")
+    // ML Kit GenAI - Gemini Nano
+    implementation(
+        "com.google.mlkit:genai-summarization:1.0.0-beta1"
+    )
+
+    // Allows us to use await() with Google Tasks
+    implementation(
+        "org.jetbrains.kotlinx:kotlinx-coroutines-guava:1.10.2"
+    )
+    implementation("androidx.lifecycle:lifecycle-runtime-compose:<version>")
+    implementation("androidx.lifecycle:lifecycle-viewmodel-compose:<version>")
 }
