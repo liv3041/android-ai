@@ -28,6 +28,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import io.example.androidai.device.DeviceScreen
 import io.example.androidai.quiz.CrorepatiTab
+import io.example.androidai.summarizer.ui.SummarizerScreen
 import io.example.androidai.ui.theme.AndroidAITheme
 
 class MainActivity : ComponentActivity() {
@@ -74,6 +75,11 @@ fun AppScreen() {
                     onClick = { selectedTab = 4 },
                     text = { Text("Device Info") },
                 )
+                Tab(
+                    selected = selectedTab == 5,
+                    onClick = { selectedTab = 5 },
+                    text = { Text("AI Summarizer") },
+                )
                 }
             if (selectedTab == 0) {
                 PromptScreen()
@@ -83,8 +89,10 @@ fun AppScreen() {
                 RoastScreen()
             }else if (selectedTab == 3){
                 CrorepatiTab()
-            }else{
+            }else if( selectedTab == 4){
                 DeviceScreen()
+            }else{
+                SummarizerScreen()
             }
         }
     }
